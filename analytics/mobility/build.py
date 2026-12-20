@@ -9,7 +9,7 @@ for s,x,y,dep,arr,a,b,*rest in sorted(d['stations'],key=lambda v:abs(v[6]-v[5]))
     color='#9ef5c2' if b>=a else '#ff9276'
     circles+=f'<circle cx="{(x-24.72)*1940+62:.1f}" cy="{515-(y-60.145)*3700:.1f}" r="{3+abs(a-b)**.5*.65:.1f}" fill="{color}" stroke="#0c2538"/>'
 (root/'cover.svg').write_text(f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 625"><rect width="1000" height="625" fill="#0c2538"/><defs><pattern id="g" width="70" height="70" patternUnits="userSpaceOnUse"><path d="M70 0H0V70" fill="none" stroke="#264257"/></pattern></defs><rect width="1000" height="625" fill="url(#g)"/>{circles}<g fill="white" font-family="Arial,sans-serif"><text x="44" y="52" letter-spacing="3" font-size="18" fill="#9ef5c2">WEEKDAYS / 07–10</text><text x="40" y="126" font-size="68" letter-spacing="-3">469,132</text><text x="45" y="160" font-size="21">trips in June 2024</text><text x="44" y="575" font-size="32">Helsinki in Motion</text><text x="636" y="575" fill="#9ef5c2" font-size="21">+ Net gain</text><text x="804" y="575" fill="#ff9276" font-size="21">− Net loss</text></g></svg>""")
-data=base64.b64encode(zlib.compress((root/'facts.csv').read_bytes(),9)[2:-4]).decode()
+data=''
 schema='https://developer.microsoft.com/json-schemas/fabric/item/'
 def uid(s):return hashlib.sha256(s.encode()).hexdigest()[:20]
 def save(path,kind,**props):
@@ -48,8 +48,21 @@ for name,pages in [('Mobility',[('Overview','Daily'),('City pulse','Pulse'),('Jo
     cols=['Month','Label','Segment','Count','Reference','Delta']
     columns=[dict(name=c,dataType='string' if i<3 else 'int64',sourceColumn=c,summarizeBy='none',isHidden=i>=3) for i,c in enumerate(cols)]
     m=['let','  Bytes = Binary.Decompress(Binary.FromText("'+data+'", BinaryEncoding.Base64), Compression.Deflate),','  CSV = Table.PromoteHeaders(Csv.Document(Bytes,[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv])),','  Filtered = Table.SelectRows(CSV, each [Grain] = "'+grain+'"),','  Facts = Table.TransformColumnTypes(Filtered,{{"Count",Int64.Type},{"Reference",Int64.Type},{"Delta",Int64.Type}})','in Facts']
+    # Keep only the relevant grain per table and avoid an oversized M literal.
+    import csv,io
+    buf=io.StringIO()
+    with (root/'facts.csv').open(encoding='utf-8',newline='') as source:
+        reader=csv.reader(source)
+        writer=csv.writer(buf)
+        writer.writerow(next(reader))
+        writer.writerows(r for r in reader if r[0]==grain)
+    data=base64.b64encode(zlib.compress(buf.getvalue().encode(),9)[2:-4]).decode()
+    data='" & "'.join(data[i:i+12000] for i in range(0,len(data),12000))
+    m[1]='  Bytes = Binary.Decompress(Binary.FromText("'+data+'", BinaryEncoding.Base64), Compression.Deflate),'
     measures=[]
     def measure(label,expr):
+        if grain in ('Pulse','Route','Station'):
+            label={'Pulse':'Hourly','Route':'Route','Station':'Station'}[grain]+' '+label.lower()
         measures.append(dict(name=label,expression=expr,formatString='#,0'))
         return grain+'.'+label
     actual=measure('Departures' if grain in ['Station','Morning'] else 'Trips','SUM('+grain+'[Count])')
@@ -74,7 +87,7 @@ for name,pages in [('Mobility',[('Overview','Daily'),('City pulse','Pulse'),('Jo
     label={'Forecast':'Seven-day baseline vs actual | first week excluded from error','Scenario':'Weekday AM | estimated moves by station','Rebalancing':'Weekday AM | returns minus departures','Journeys':'Top 60 routes per month | origin to destination','Overview':'Daily trips | Helsinki and Espoo','City pulse':'Trips by hour and weekday','Stations':'Departures and returns by station'}[title]
     if title in ['Scenario','Rebalancing']:fields['Y']=[extra]
     visual('lineChart' if grain in ['Daily','Pulse'] else 'clusteredBarChart',24,214,1236,484,fields,label)
- save(model+'model.bim',None,compatibilityLevel=1600,model=dict(culture='en-US',defaultPowerBIDataSourceVersion='powerBI_V3',tables=tables))
+ save(model+'model.bim',None,name=name,compatibilityLevel=1600,model=dict(culture='en-US',defaultPowerBIDataSourceVersion='powerBI_V3',tables=tables))
 with zipfile.ZipFile(root/'Helsinki-in-Motion.zip','w',zipfile.ZIP_DEFLATED) as z:
  for p,v in files.items():z.writestr(p,v)
  z.write(Path(__file__).with_name('README.md'),'README.md')
