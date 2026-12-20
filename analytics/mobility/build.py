@@ -32,7 +32,7 @@ def make_table(name,cols,rows,metrics):
     measures=[dict(name=n,expression=v[0],**({'formatString':v[1]} if v[1] else {})) for n,v in metrics.items()]
     for measure in measures:
         # Apply the linked period at the fact grain. Year comparisons override slicers upstream.
-        if measure['name'] not in ['Trips 2023','Trips 2024','Year change','Growth','Cost per move']:
+        if measure['name'] not in ['Trips 2023','Trips 2024','Volume change','Year change','Growth','Cost per move']:
             expr=measure['expression']
             if measure['name'] in ['Rank','Scale','Swing']:
                 base={'Rank':'Journeys','Scale':'Departures','Swing':'Departures'}[measure['name']]
@@ -62,6 +62,10 @@ dm.update({'Days':("COUNTROWS('Daily')",num),'Daily average':('DIVIDE([Trips],[D
 for yr in ('2023','2024'):
     dm['Trips '+yr]=('CALCULATE([Trips],\'Season\'[Year]="'+yr+'")',num)
 dm['Year change']=('DIVIDE([Trips 2024]-[Trips 2023],[Trips 2023])','+0.0%;-0.0%;0.0%')
+dm['Demand per day']=('DIVIDE([Trips],[Days])',num)
+dm['Peak date']=("CONCATENATEX(TOPN(1,VALUES('Daily'[Date]),[Trips],DESC,'Daily'[Date],ASC),'Daily'[Date])",'')
+dm['Volume change']=('[Trips 2024]-[Trips 2023]',signed)
+dm['Daily brief']=(""""Peak day    " & [Peak date] & "      /      " & FORMAT([Peak day],"#,0") & " departures       •       Weekend share    " & FORMAT([Weekend share],"0.0%")""",'')
 dailyT=make_table('Daily',dict(zip(['Period key','Date','Day','Month day','Weekday','Day type','Volume','Baseline','Error','Eligible'],[S]*6+[I]*4)),daily,dm)
 pm=totals('Pulse',Rides='Volume')
 pm.update({'Morning share':("""DIVIDE(CALCULATE([Rides],'Pulse'[Window]="Morning"),[Rides])""",pct),'Evening share':("""DIVIDE(CALCULATE([Rides],'Pulse'[Window]="Evening"),[Rides])""",pct),'Peak hour':("""CONCATENATEX(TOPN(1,VALUES('Pulse'[Hour]),[Rides],DESC,'Pulse'[Hour],ASC),'Pulse'[Hour])""",''),'Hourly share':("DIVIDE([Rides],CALCULATE([Rides],ALLSELECTED('Pulse'[Hour])))",pct)})
@@ -72,13 +76,15 @@ routeT=make_table('Route',{'Period key':S,'Connection':S,'Origin':S,'Destination
 sm=totals('Dock',Departures='Out',Returns='In',**{'AM out':'Start AM','AM in':'End AM','PM out':'Start PM','PM in':'End PM','Deficit':'Shortfall'})
 sm.update({'Stations':("DISTINCTCOUNT('Dock'[Station])",num),'Net':('[Returns]-[Departures]',signed),'AM net':('[AM in]-[AM out]',signed),'PM net':('[PM in]-[PM out]',signed),'Activity':('[Returns]+[Departures]',num),'Magnitude':('ABS([Net])',num),'AM gap':('ABS([AM net])',num),'Longitude':("AVERAGE('Dock'[X])",'0.0000'),'Latitude':("AVERAGE('Dock'[Y])",'0.0000'),'Busiest':("MAXX(VALUES('Dock'[Station]),[Departures])",num),'AM gains':("SUMX('Dock',MAX(0,'Dock'[End AM]-'Dock'[Start AM]))",num),'PM deficit':("SUMX('Dock',MAX(0,'Dock'[Start PM]-'Dock'[End PM]))",num),'Flow share':("DIVIDE([Departures],CALCULATE([Departures],ALLSELECTED('Dock'[Station])))",pct)})
 dockcols=dict(zip(['Period key','Station','X','Y','Out','In','Start AM','End AM','Start PM','End PM','Balance','Morning','Evening','Shortfall'],[S,S,F,F]+[I]*6+[S]*3+[I]))
+sm['Largest loss']=("CONCATENATEX(TOPN(1,VALUES('Dock'[Station]),[AM net],ASC,'Dock'[Station],ASC),'Dock'[Station])",'')
+sm['Largest gain']=("CONCATENATEX(TOPN(1,VALUES('Dock'[Station]),[AM net],DESC,'Dock'[Station],ASC),'Dock'[Station])",'')
 sm['Scale']=('REPT(UNICHAR(9608),ROUND(8*DIVIDE([Departures],MAXX(ALLSELECTED(Dock[Station]),[Departures])),0))','')
 sm['Swing']=('IF([AM net]<0 && [PM net]>0,"Loss to gain",IF([AM net]>0 && [PM net]<0,"Gain to loss","—"))','')
 dock=make_table('Dock',dockcols,stations,sm)
 growth=make_table('Assumption',{'Demand':S,'Rate':I},[[f'{i:+d}%',i] for i in [-20,-10,0,10,20,30,40]],{})
 cost=make_table('Budget',{'Unit cost':S,'Euros':I},[['€'+str(i),i] for i in range(1,10)],{})
 scenario=make_table('Dock',dockcols,stations,{**sm,'Growth':("DIVIDE(SELECTEDVALUE('Assumption'[Rate],10),100)",'+0%;-0%;0%'),'Cost per move':("SELECTEDVALUE('Budget'[Euros],3)",'€0'),'Moves':('ROUND([Deficit]*(1+[Growth]),0)',num),'Spend':('[Moves]*[Cost per move]','€#,0'),'Demand estimate':('ROUND([Departures]*(1+[Growth]),0)',num)})
-navy='#102D43';blue='#2664C7';teal='#007D77';coral='#B64532';purple='#684BA5';white='#FFFFFF';muted='#486172';paper='#EDF2F5'
+navy='#102938';blue='#285EA6';teal='#007367';coral='#BD4A34';purple='#314C65';white='#FFFFFF';muted='#40596A';paper='#EAF0F2'
 palette=[teal,blue,'#EA8463','#9172CD','#E8B246','#60B6D7','#526375']
 def lit(v):
     if type(v)==bool:s=str(v).lower()
@@ -114,12 +120,14 @@ def slicer(x,y,w,s,caption):
     viz('slicer',x,y+30,w,53,{'Values':[s]},dict(data=prop(mode=lit('Dropdown')),header=prop(show=lit(False)),items=prop(fontColor=color(navy),textSize=lit(12))),alt=caption)
 def metric(i,label,s):
     x=20+i*393
-    dark=[navy,teal,blue,purple][i]
-    text(x,103,381,36,'  '+label,12,dark)
-    viz('card',x,139,381,78,{'Values':[s]},dict(labels=prop(color=color(dark),fontSize=lit(29),labelDisplayUnits=lit(1)),categoryLabels=prop(show=lit(False))),alt=label)
+    dark=[navy,teal,blue,navy][i]
+    bg=[navy,'#D6F4E9','#E0EBFE',white][i]
+    ink=white if i==0 else dark
+    text(x,103,381,36,'  '+label,12,bg,ink)
+    viz('card',x,139,381,78,{'Values':[s]},dict(labels=prop(color=color(ink),fontSize=lit(16 if s.startswith('Dock.Largest') else 30),labelDisplayUnits=lit(1)),categoryLabels=prop(show=lit(False))),bg=bg,alt=label)
 def panel(a,title):
     x,y,w,h=a
-    text(x,y,w,37,'  '+title,12,navy)
+    text(x,y,w,37,'  '+title,12,white,navy)
     return (x,y+37,w,h-37)
 A=(20,232,734,292);B=(20,538,734,318);C=(768,232,308,292);D=(768,538,308,318);E=(1090,232,490,624)
 def plot(slot,title,typ,cat,ys,series=None,rank=False,c=teal):
@@ -134,7 +142,7 @@ def ring(slot,title,cat,m):
 def table(title,fields,by,slot=E,asc=False):
     viz('tableEx',*panel(slot,title),{'Values':fields},dict(grid=prop(gridVertical=lit(False),gridHorizontal=lit(True),gridHorizontalColor=color('#E1E9EB'),rowPadding=lit(5)),columnHeaders=prop(fontColor=color(navy),backColor=color('#CFEBE8'),fontSize=lit(11),wordWrap=lit(True)),values=prop(fontColorPrimary=color(navy),backColorPrimary=color(white),backColorSecondary=color('#EFF6F7'),fontSize=lit(10),wordWrap=lit(True)),total=prop(totals=lit(False))), (by,'Ascending' if asc else 'Descending'),alt=title)
 def geography(title,size):
-    viz('scatterChart',*panel(B,title),{'Category':['Dock.Station'],'X':['Dock.Longitude'],'Y':['Dock.Latitude'],'Size':[size],'Tooltips':['Dock.Departures','Dock.Net']},dict(categoryAxis=prop(show=lit(False)),valueAxis=prop(show=lit(False)),dataPoint=prop(defaultColor=color(blue)),legend=prop(show=lit(False))),alt=title)
+    viz('scatterChart',*panel(B,title),{'Category':['Dock.Station'],'X':['Dock.Longitude'],'Y':['Dock.Latitude'],'Size':[size],'Tooltips':['Dock.Departures','Dock.Net']},dict(categoryAxis=prop(show=lit(False)),valueAxis=prop(show=lit(False)),dataPoint=prop(defaultColor=color('#18B698')),legend=prop(show=lit(False))),alt=title)
 def generate(name,tables,layouts):
  global files,folder,page,order,cols,meas
  files={};rd=name+'.Report/';md=name+'.SemanticModel/'
@@ -150,25 +158,27 @@ def generate(name,tables,layouts):
  ids=[uid(name+p[0]) for p in layouts]
  save(rd+'definition/pages/pages.json','report/definition/pagesMetadata/1.0.0',pageOrder=ids,activePageName=ids[0])
  relations=[]
- save(md+'model.bim',None,name=name+'04',compatibilityLevel=1600,model=dict(culture='en-US',defaultPowerBIDataSourceVersion='powerBI_V3',tables=tables,relationships=relations))
+ save(md+'model.bim',None,name=name+'05',compatibilityLevel=1600,model=dict(culture='en-US',defaultPowerBIDataSourceVersion='powerBI_V3',tables=tables,relationships=relations))
  for ix,(title,headline,kpis,note,layout) in enumerate(layouts):
     page=ids[ix];order=0
     folder=rd+'definition/pages/'+page+'/'
     save(folder+'page.json','report/definition/page/2.0.0',name=page,displayName=title,displayOption='FitToPage',height=900,width=1600,objects={'background':prop(color=color(paper),transparency=lit(0))})
-    text(20,8,90,83,'0'+str(ix+1),32,teal,white,True,'center')
+    text(20,8,90,83,'0'+str(ix+1),32,'#A7EDCB',navy,True,'center')
     text(110,8,948,52,'  '+headline,22)
     text(110,60,948,31,'    HELSINKI IN MOTION     /     '+name.upper()+'     /     HELSINKI + ESPOO     /     MAY – JULY   2023 & 2024',10,navy,'#99E8D6')
     slicer(1070,8,246,'Season.Year','YEAR');slicer(1328,8,252,'Season.Month','MONTH')
     for i,(l,m) in enumerate(kpis):metric(i,l,m)
     layout()
-    text(20,865,1560,33,'  '+note+'     ·     City Bike Finland / HSL   •   CC BY 4.0',10,paper,muted,False)
+    if title=='Overview':
+        viz('card',20,859,1560,40,{'Values':['Daily.Daily brief']},dict(labels=prop(color=color(white),fontSize=lit(13)),categoryLabels=prop(show=lit(False))),bg=navy,alt='Peak date, departures and weekend share')
+    else:text(20,865,1560,33,'  '+note+'     ·     City Bike Finland / HSL   •   CC BY 4.0',10,paper,muted,False)
  allfiles.update(files)
 def overview():
- plot(A,'Daily demand   /   day of month by year','lineChart','Daily.Day',['Daily.Trips'],'Season.Year')
- geography('Station footprint   /   circle size shows departures','Dock.Departures')
- ring(C,'Weekday vs weekend','Daily.Day type','Daily.Trips')
+ plot(A,'Average daily trips by day of month','lineChart','Daily.Day',['Daily.Demand per day'],'Season.Year')
+ geography('Station coordinates   /   circles sized by trips','Dock.Departures')
+ ring(C,'Trips by day type','Daily.Day type','Daily.Trips')
  ring(D,'Time of day','Pulse.Window','Pulse.Rides')
- table('Station leaderboard   /   busiest first',['Dock.Station','Dock.Departures','Dock.Scale','Dock.Net'],'Dock.Departures')
+ table('Busiest stations   /   net = returns − starts',['Dock.Station','Dock.Departures','Dock.Scale','Dock.Net'],'Dock.Departures')
 def rhythm():
  plot(A,'Hourly demand   /   weekday vs weekend','areaChart','Pulse.Hour',['Pulse.Rides'],'Pulse.Day type')
  plot(B,'When do people ride?   /   weekday by time window','columnChart','Pulse.Weekday',['Pulse.Rides'],'Pulse.Window')
@@ -188,7 +198,7 @@ def network():
  ring(D,'Departures by month','Season.Month','Dock.Departures')
  table('Station activity   /   net = returns − departures',['Dock.Station','Dock.Departures','Dock.Returns','Dock.Net'],'Dock.Departures')
 def rebalance():
- plot(A,'AM pressure   /   departures and returns','clusteredColumnChart','Season.Month',['Dock.AM out','Dock.AM in'])
+ plot(A,'Station deficits by month   /   weekday rush hours','clusteredColumnChart','Season.Month',['Dock.Deficit','Dock.PM deficit'])
  plot(B,'Morning deficits   /   largest first','clusteredBarChart','Dock.Station',['Dock.Deficit'],rank=True,c=coral)
  ring(C,'AM rides by balance','Dock.Morning','Dock.AM out')
  ring(D,'PM rides by balance','Dock.Evening','Dock.PM out')
@@ -208,19 +218,23 @@ def plan():
  ring(D,'Spend by month','Season.Month','Dock.Spend')
  table('Budget allocation   /   morning deficits',['Dock.Station','Dock.Deficit','Dock.Moves','Dock.Spend'],'Dock.Spend')
 allfiles={}
-generate('Mobility',[period,dailyT,pulseT,routeT,dock],[
-('Overview','City bike overview',[('TOTAL TRIPS','Daily.Trips'),('DAILY AVERAGE','Daily.Daily average'),('2024 vs 2023  /  selected months','Daily.Year change'),('ACTIVE STATIONS','Dock.Stations')],'Daily totals combine the selected months. Locations use available 2026 coordinates. Net = returns − departures.',overview),
+mobility_pages=[
+('Overview','Helsinki in Motion   /   Ridership',[('TOTAL TRIPS','Daily.Trips'),('DAILY AVERAGE','Daily.Daily average'),('2024 vs 2023   ·   same months','Daily.Year change'),('ACTIVE STATIONS','Dock.Stations')],'Daily totals combine the selected months. Locations use available 2026 coordinates. Net = returns − departures.',overview),
 ('City pulse','The rhythm of a day',[('TOTAL RIDES','Pulse.Rides'),('PEAK HOUR','Pulse.Peak hour'),('MORNING  /  06–10','Pulse.Morning share'),('EVENING  /  16–20','Pulse.Evening share')],'Local time. Hourly values sum trips across selected dates. Night 00–06, midday 10–16, late 20–24.',rhythm),
-('Journeys','The busiest connections',[('TRIPS ON LEADING ROUTES','Route.Journeys'),('DISTINCT PAIRS','Route.Distinct routes'),('ORIGINS','Route.Origins'),('DESTINATIONS','Route.Destinations')],'Only the 60 most travelled directional pairs in each month are included. Shares use that subset.',journeys)])
-generate('Operations',[period,dock],[
+('Journeys','The busiest connections',[('TRIPS ON LEADING ROUTES','Route.Journeys'),('DISTINCT PAIRS','Route.Distinct routes'),('ORIGINS','Route.Origins'),('DESTINATIONS','Route.Destinations')],'Only the 60 most travelled directional pairs in each month are included. Shares use that subset.',journeys)]
+operations_pages=[
 ('Stations','Station performance',[('STATIONS','Dock.Stations'),('DEPARTURES','Dock.Departures'),('RETURNS','Dock.Returns'),('TOP STATION  /  departures','Dock.Busiest')],'Balance groups use individual station-months. Dot positions use available coordinates. Trip flows exclude fleet transfers.',network),
-('Rebalancing','Morning losses and evening returns',[('AM DEPARTURES','Dock.AM out'),('AM DEFICIT','Dock.Deficit'),('AM SURPLUS','Dock.AM gains'),('PM DEFICIT','Dock.PM deficit')],'Weekdays 07–10 and 16–19. Deficits sum station-month losses. Balance groups count ties as gains. Verify stock before dispatch.',rebalance)])
-generate('Strategy',[period,dailyT,scenario,growth,cost],[
+('Rebalancing','Morning losses and evening returns',[('BIGGEST AM LOSS','Dock.Largest loss'),('AM DEFICIT','Dock.Deficit'),('AM SURPLUS','Dock.AM gains'),('BIGGEST AM GAIN','Dock.Largest gain')],'Weekdays 07–10 and 16–19. Deficits sum station-month losses. Balance groups count ties as gains. Verify stock before dispatch.',rebalance)]
+strategy_pages=[
 ('Forecast','How well does last week predict today?',[('TEST DAYS','Daily.Test days'),('MEAN ABSOLUTE ERROR','Daily.MAE'),('WEIGHTED ABSOLUTE ERROR','Daily.WAPE'),('BIAS  /  prediction − actual','Daily.Bias')],'Backtest after day 7 of each month. Day numbers combine selected months. Weighted error = total absolute error / actual trips.',forecast),
-('Scenario','Redistribution budget simulator',[('DEMAND CHANGE','Dock.Growth'),('COST PER MOVE','Dock.Cost per move'),('ESTIMATED MOVES','Dock.Moves'),('BUDGET PROXY','Dock.Spend')],'Illustrative only. One move per unit of AM net deficit, scaled by assumed demand. Excludes dock limits, capacity and travel costs.',plan)])
+('Scenario','Redistribution budget simulator',[('DEMAND CHANGE','Dock.Growth'),('COST PER MOVE','Dock.Cost per move'),('ESTIMATED MOVES','Dock.Moves'),('BUDGET PROXY','Dock.Spend')],'Illustrative only. One move per unit of AM net deficit, scaled by assumed demand. Excludes dock limits, capacity and travel costs.',plan)]
+generate('Mobility',[period,dailyT,pulseT,routeT,dock],mobility_pages)
+generate('Operations',[period,dock],operations_pages)
+generate('Strategy',[period,dailyT,scenario,growth,cost],strategy_pages)
+generate('Helsinki',[period,dailyT,pulseT,routeT,scenario,growth,cost],mobility_pages+operations_pages+strategy_pages)
 archive=root/'Helsinki-in-Motion.zip'
 with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:
- for p,v in allfiles.items():z.writestr('HIM04/'+p,v)
- z.write(Path(__file__).with_name('README.md'),'HIM04/README.md')
- z.write(root/'facts.csv','HIM04/facts.csv')
+ for p,v in allfiles.items():z.writestr('HIM05/'+p,v)
+ z.write(Path(__file__).with_name('README.md'),'HIM05/README.md')
+ z.write(root/'facts.csv','HIM05/facts.csv')
 split.split(archive)

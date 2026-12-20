@@ -3,10 +3,10 @@ import io,json,sys,zipfile,base64,zlib,csv,collections
 from pathlib import Path
 root=Path(sys.argv[1])
 raw=json.loads((root/'mobility.json').read_text())
-for name in ['Mobility','Operations','Strategy']:
+for name in ['Mobility','Operations','Strategy','Helsinki']:
  z=zipfile.ZipFile(root/(name+'.zip'))
  assert z.testzip()==None
- model=json.loads(z.read('HIM04/'+name+'.SemanticModel/model.bim'))['model']
+ model=json.loads(z.read('HIM05/'+name+'.SemanticModel/model.bim'))['model']
  fields=set();names=set();rows={}
  for t in model['tables']:
   tab=t['name']
@@ -28,7 +28,7 @@ for name in ['Mobility','Operations','Strategy']:
  assert len(list(graphlib.TopologicalSorter(deps).static_order()))==len(names)
  pages=[p for p in z.namelist() if p.endswith('/page.json')]
  labels=[json.loads(z.read(p))['displayName'] for p in pages]
- assert len(set(labels))==len(pages)==(3 if name=='Mobility' else 2)
+ assert len(set(labels))==len(pages)==(7 if name=='Helsinki' else 3 if name=='Mobility' else 2)
  assert len(rows['Season'])==len(raw)==len(set(r['Period key'] for r in rows['Season']))
  for rel in model['relationships']:
   assert rel['toTable']=='Season'
