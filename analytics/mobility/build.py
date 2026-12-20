@@ -21,15 +21,23 @@ import split
 monthly=json.loads((root/'mobility.json').read_text())
 raw=list(csv.DictReader((root/'facts.csv').open()))
 def make_table(name,cols,rows,metrics):
-    stream=io.StringIO()
-    w=csv.writer(stream); w.writerow(cols);w.writerows(rows)
-    block=base64.b64encode(zlib.compress(stream.getvalue().encode(),9)[2:-4]).decode()
+    # Single immutable data expression. No references to queries, steps or files.
+    payload=json.dumps(rows,ensure_ascii=False,separators=(',',':')).encode('utf-8')
+    block=base64.b64encode(zlib.compress(payload,9)[2:-4]).decode()
     joined='" & "'.join(block[i:i+10000] for i in range(0,len(block),10000))
     types={'string':'type text','int64':'Int64.Type','double':'type number'}
     cast=','.join('{"'+n+'",'+types[k]+'}' for n,k in cols.items())
-    m=['let','  Bytes = Binary.Decompress(Binary.FromText("'+joined+'", BinaryEncoding.Base64), Compression.Deflate),','  CSV = Table.PromoteHeaders(Csv.Document(Bytes,[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv])),','  Typed = Table.TransformColumnTypes(CSV,{'+cast+'},"en-US")','in Typed']
+    m=['Table.TransformColumnTypes(Table.FromRows(Json.Document(Binary.Decompress(Binary.FromText("'+joined+'", BinaryEncoding.Base64), Compression.Deflate)),{'+','.join('"'+n+'"' for n in cols)+'}),{'+cast+'},"en-US")']
     columns=[dict(name=n,dataType=k,sourceColumn=n,summarizeBy='none',isHidden=(n=='Period key' or k!='string')) for n,k in cols.items()]
     measures=[dict(name=n,expression=v[0],**({'formatString':v[1]} if v[1] else {})) for n,v in metrics.items()]
+    for measure in measures:
+        # Apply the linked period at the fact grain. Year comparisons override slicers upstream.
+        if measure['name'] not in ['Trips 2023','Trips 2024','Year change','Growth','Cost per move']:
+            expr=measure['expression']
+            if measure['name'] in ['Rank','Scale','Swing']:
+                base={'Rank':'Journeys','Scale':'Departures','Swing':'Departures'}[measure['name']]
+                expr='IF(NOT ISBLANK(['+base+']),'+expr+')'
+            measure['expression']=f"CALCULATE({expr}, KEEPFILTERS(TREATAS(VALUES('Season'[Period key]), '{name}'[Period key])))"
     return dict(name=name,columns=columns,measures=measures,partitions=[dict(name=name,mode='import',source=dict(type='m',expression=m))])
 S='string';I='int64';F='double'
 num='#,0'; signed='+#,0;-#,0;0';pct='0.0%'
@@ -141,8 +149,8 @@ def generate(name,tables,layouts):
  save(rd+'definition/report.json','report/definition/report/2.0.0',themeCollection={'customTheme':dict(name=theme,reportVersionAtImport='5.55',type='RegisteredResources')},resourcePackages=[dict(name='RegisteredResources',type='RegisteredResources',items=[dict(name=theme,path=theme,type='CustomTheme')])])
  ids=[uid(name+p[0]) for p in layouts]
  save(rd+'definition/pages/pages.json','report/definition/pagesMetadata/1.0.0',pageOrder=ids,activePageName=ids[0])
- relations=[dict(name=str(uuid.uuid5(uuid.NAMESPACE_URL,name+t)),fromTable=t,fromColumn='Period key',toTable='Season',toColumn='Period key',crossFilteringBehavior='oneDirection') for t in cols if t!='Season' and 'Period key' in cols[t]]
- save(md+'model.bim',None,name=name,compatibilityLevel=1600,model=dict(culture='en-US',defaultPowerBIDataSourceVersion='powerBI_V3',tables=tables,relationships=relations))
+ relations=[]
+ save(md+'model.bim',None,name=name+'04',compatibilityLevel=1600,model=dict(culture='en-US',defaultPowerBIDataSourceVersion='powerBI_V3',tables=tables,relationships=relations))
  for ix,(title,headline,kpis,note,layout) in enumerate(layouts):
     page=ids[ix];order=0
     folder=rd+'definition/pages/'+page+'/'
@@ -212,7 +220,7 @@ generate('Strategy',[period,dailyT,scenario,growth,cost],[
 ('Scenario','Redistribution budget simulator',[('DEMAND CHANGE','Dock.Growth'),('COST PER MOVE','Dock.Cost per move'),('ESTIMATED MOVES','Dock.Moves'),('BUDGET PROXY','Dock.Spend')],'Illustrative only. One move per unit of AM net deficit, scaled by assumed demand. Excludes dock limits, capacity and travel costs.',plan)])
 archive=root/'Helsinki-in-Motion.zip'
 with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:
- for p,v in allfiles.items():z.writestr(p,v)
- z.write(Path(__file__).with_name('README.md'),'README.md')
- z.write(root/'facts.csv','facts.csv')
+ for p,v in allfiles.items():z.writestr('HIM04/'+p,v)
+ z.write(Path(__file__).with_name('README.md'),'HIM04/README.md')
+ z.write(root/'facts.csv','HIM04/facts.csv')
 split.split(archive)

@@ -6,7 +6,7 @@ raw=json.loads((root/'mobility.json').read_text())
 for name in ['Mobility','Operations','Strategy']:
  z=zipfile.ZipFile(root/(name+'.zip'))
  assert z.testzip()==None
- model=json.loads(z.read(name+'.SemanticModel/model.bim'))['model']
+ model=json.loads(z.read('HIM04/'+name+'.SemanticModel/model.bim'))['model']
  fields=set();names=set();rows={}
  for t in model['tables']:
   tab=t['name']
@@ -14,9 +14,21 @@ for name in ['Mobility','Operations','Strategy']:
    assert m['name'].lower() not in names
    names.add(m['name'].lower())
   fields.update(tab+'.'+x['name'] for x in t['columns']+t.get('measures',[]))
-  expr=t['partitions'][0]['source']['expression'][1]
+  expr=t['partitions'][0]['source']['expression'][0]
   data=expr.split('FromText("')[1].split('", BinaryEncoding')[0].replace('" & "','')
-  rows[tab]=list(csv.DictReader(io.StringIO(zlib.decompress(base64.b64decode(data),-15).decode())))
+  data_rows=json.loads(zlib.decompress(base64.b64decode(data),-15))
+  rows[tab]=[dict(zip([c['name'] for c in t['columns']],r)) for r in data_rows]
+  assert expr.startswith('Table.TransformColumnTypes(Table.FromRows(Json.Document(Binary.Decompress(')
+  if tab in ['Daily','Dock','Route','Pulse']:assert set(r['Period key'] for r in rows[tab])==set(raw)
+ import graphlib,re
+ assert not model['relationships']
+ expressions={m['name']:m['expression'] for t in model['tables'] for m in t.get('measures',[])}
+ deps={n:set(re.findall(r"(?<![a-zA-Z0-9_'])\[([^\]]+)\]",e)) for n,e in expressions.items()}
+ assert all(v<=set(expressions) for v in deps.values()),deps
+ assert len(list(graphlib.TopologicalSorter(deps).static_order()))==len(names)
+ pages=[p for p in z.namelist() if p.endswith('/page.json')]
+ labels=[json.loads(z.read(p))['displayName'] for p in pages]
+ assert len(set(labels))==len(pages)==(3 if name=='Mobility' else 2)
  assert len(rows['Season'])==len(raw)==len(set(r['Period key'] for r in rows['Season']))
  for rel in model['relationships']:
   assert rel['toTable']=='Season'
@@ -34,7 +46,7 @@ for name in ['Mobility','Operations','Strategy']:
   if p.endswith('visual.json'):
    v=json.loads(z.read(p));a=v['position'];x,y=a['x'],a['y'];w,h=a['width'],a['height']
    assert 0<=x<x+w<=1600 and 0<=y<y+h<=900
-   rects=areas[p.split('/')[3]]
+   rects=areas[p.split('/')[4]]
    for X,Y,W,H in rects:assert X+W<=x or Y+H<=y or x+w<=X or y+h<=Y
    rects.append((x,y,w,h))
    if 'query' not in v['visual']:continue
