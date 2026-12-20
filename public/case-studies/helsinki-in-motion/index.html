@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Helsinki in Motion | Viktoriya Lihvoinen</title><link rel="stylesheet" href="/power-bi/style.css">
+<header><a href="/#work">← &nbsp; All projects</a><a href="/power-bi/">Explore dashboards ↗</a></header>
+<main class="case"><div class="eyebrow">CASE STUDY &nbsp; / &nbsp; DATA VISUALISATION + POWER BI</div>
+<h1>Helsinki in Motion<span>.</span></h1>
+<p>Where should the next truckload of bikes go? A study of Helsinki and Espoo’s morning commute, using 2,690,719 public journey records.</p>
+<a class="action" href="/power-bi/">Explore all seven views ↗</a>
+<img src="/power-bi/cover.svg" alt="June 2024 weekday mornings. A station map shows net arrivals in mint and losses in coral across Helsinki and Espoo.">
+<article><div class="eyebrow">01 &nbsp; THE DECISION</div><h2>Which station needs a closer look?</h2>
+<p>In June 2024, riders took 900 bikes from Sompasaari on weekday mornings and returned just 140. Over the same hours, Salmisaarenranta saw 1,208 returns and only 36 departures.</p>
+<div class="stats"><div><small>Sompasaari · AM</small><strong>−760</strong></div><div><small>Sompasaari · PM</small><strong>+235</strong></div><div><small>Salmi&shy;saaren&shy;ranta · AM</small><strong>+1,172</strong></div></div>
+<p>By evening, the direction had reversed. That makes the two stations useful places to check inventory before dispatch. The trips alone cannot tell us whether a rider actually found an empty station.</p>
+<div class="eyebrow">02 &nbsp; INTERACTION DESIGN</div><h2>From the city to one station</h2>
+<p>The map gives planners a starting point. Switch between morning and evening, then select a dot to inspect departures and returns. Signed rankings and a station selector provide another way to explore the same data without relying on colour or precise taps.</p>
+<div class="eyebrow">03 &nbsp; ANALYTICS</div><h2>Keep the numbers traceable</h2><p>The model separates daily demand, hour of departure, station activity and routes. Each page uses the relevant level of detail so a trip counted at both ends never doubles the city total.</p>
+<code>Net flow = SUM(Morning[Delta])<br>Mean absolute error = AVERAGE(Daily[Delta])</code>
+<p>The forecast tests a simple question. How well would last Tuesday predict this Tuesday? The scenario view then lets you vary demand and the cost per move. These costs are illustrative.</p>
+<h2>Explore the work</h2><p>Three downloadable Power BI projects cover mobility, operations and strategy. The interactive web edition works directly in your browser.</p><a class="action" href="/power-bi/">Open the dashboard collection ↗</a><p><br><a href="https://github.com/viktoriyamik/vik-portfolio/tree/main/analytics/mobility">Review the data pipeline and methodology ↗</a></p></article>
+<footer>Independent portfolio study · May–July 2023 and 2024 · © City Bike Finland and HSL, retrieved 20 Dec 2026 · <a href="https://www.hsl.fi/en/opendata">HSL open data</a> · Aggregated under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></footer></main></html>
