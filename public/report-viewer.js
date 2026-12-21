@@ -22,17 +22,17 @@
     const frame = mount.querySelector('iframe');if(frame)frame.src=url.href
     open.href=url.href
     pageNav?.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)))
-    if(pageCaption)pageCaption.textContent='Selected report page: '+nativePages[index][0]+' · '+(index+1)+' of '+nativePages.length+'. The Power BI footer shows the current report page; selecting a portfolio tab reloads the report and resets filters.'
+    if(pageCaption)pageCaption.textContent='Selected report page: '+nativePages[index][0]+' · '+(index+1)+' of '+nativePages.length+' · Changing tabs resets filters.'
   }
   function select(native) {
     live = native
     web.hidden = native
     webFilters.forEach(n => n.hidden = native)
     mount.hidden = !native
-    status.textContent = native ? (pbi ? 'Helsinki in Motion · LIVE POWER BI · 2018–2025' : name + ' · Interactive report') : (pbi ? 'Helsinki in Motion · WEB EDITION · 2023–2024' : 'Interactive web edition')
+    status.textContent = native ? (pbi ? 'Helsinki in Motion · LIVE POWER BI' : name + ' · Interactive report') : (pbi ? 'Helsinki in Motion · WEB EDITION' : 'Interactive web edition')
     if(pageNav)pageNav.hidden=!native
     if(pageCaption)pageCaption.hidden=!native
-    toggle.textContent = native ? 'View mobile web report (2023–2024)' : 'View live ' + name + ' report'
+    toggle.textContent = native ? 'Mobile-friendly report' : 'View live ' + name + ' report'
     toggle.setAttribute('aria-pressed',String(!native))
     if (native && !mount.firstChild) {
       const frame = document.createElement('iframe')
