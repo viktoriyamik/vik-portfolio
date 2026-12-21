@@ -5,6 +5,7 @@ const parts=d=>[d.Hydro,d.Wind,d.Solar,Math.max(0,d.Renewables-d.Hydro-d.Wind-d.
 function render(){
  const countries=[...new Set(db.map(d=>d.Country))],series=db.filter(d=>d.Country===country),d=series.find(d=>d.Year===year),years=series.map(x=>x.Year)
  $('year').value=year
+ if($('year-buttons'))$('year-buttons').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.year===year)))
  $('countries').innerHTML=countries.map(n=>'<button aria-pressed="'+(country===n)+'">'+n+'</button>').join('')
  $('countries').querySelectorAll('button').forEach(b=>b.onclick=()=>{country=b.textContent;render();$('countries').querySelector('[aria-pressed=true]').focus({preventScroll:true})})
  $('kpi').innerHTML=[['Generation · TWh',d.Generation.toFixed(2)],['Low-carbon share',d.Clean.toFixed(1)+'%'],['Renewables · TWh',d.Renewables.toFixed(2)],['Intensity · gCO₂e/kWh',d.Intensity.toFixed(1)]].map(([l,v])=>'<div><small>'+l+'</small><b>'+v+'</b></div>').join('')
@@ -41,5 +42,6 @@ fetch('Nordic.csv').then(r=>r.text()).then(s=>{
  db=rows.map(row=>{let v=Object.fromEntries(cols.map((n,i)=>[n,i?+row[i]:row[i]]));v.Clean=clean(v);return v})
  if(db.length!==75||!db.every(r=>Number.isFinite(r.Clean)))throw Error('Missing data')
  $('year').innerHTML=[...new Set(db.map(r=>r.Year))].reverse().map(y=>'<option>'+y+'</option>').join('')
+ if($('year-buttons')){$('year-buttons').innerHTML=[...new Set(db.map(r=>r.Year))].reverse().map(y=>'<button type="button" data-year="'+y+'">'+y+'</button>').join('');$('year-buttons').querySelectorAll('button').forEach(b=>b.onclick=()=>{year=+b.dataset.year;render()})}
  $('year').onchange=e=>{year=+e.target.value;render()};$('measure').onchange=render;render()
 }).catch(()=>{$('subtitle').textContent='Unable to load the series. Download the source data above or reload this page.'})

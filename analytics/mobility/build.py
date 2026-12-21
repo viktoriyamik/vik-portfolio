@@ -117,7 +117,7 @@ def viz(typ,x,y,w,h,roles,objects=None,sort=None,bg=white,alt=''):
     add(x,y,w,h,dict(visualType=typ,query=q,objects=objects or {},visualContainerObjects=vc))
 def slicer(x,y,w,s,caption):
     text(x,y,w,30,'  '+caption,10,navy,'#B2ECDC')
-    viz('slicer',x,y+30,w,53,{'Values':[s]},dict(data=prop(mode=lit('Dropdown')),header=prop(show=lit(False)),items=prop(fontColor=color(navy),textSize=lit(12))),alt=caption)
+    viz('slicer',x,y+30,w,53,{'Values':[s]},dict(data=prop(mode=lit('Tile' if s in ('Season.Year','Season.Month') else 'Dropdown')),header=prop(show=lit(False)),items=prop(fontColor=color(navy),textSize=lit(10 if s in ('Season.Year','Season.Month') else 12))),alt=caption)
 def metric(i,label,s):
     x=20+i*393
     dark=[navy,teal,blue,navy][i]

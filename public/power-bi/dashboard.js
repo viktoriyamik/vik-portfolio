@@ -11,7 +11,9 @@ function chart(a,b){
  function line(arr,color){return '<polyline fill="none" stroke="'+color+'" stroke-width="3.5" points="'+arr.map((n,i)=>n==null?'':(50+510*i/(a.length-1))+','+y(n)).join(' ')+'"/>'}
  return '<svg viewBox="0 0 580 230" role="img" aria-label="Daily departures by day of month">'+[0,.25,.5,.75,1].map(n=>'<path stroke="#cfdddf" d="M50 '+y(n*max)+'h510"/><text font-size="14" y="'+(y(n*max)+4)+'">'+Math.round(n*max/1000)+'k</text>').join('')+line(b,'#9972c4')+line(a,'#00836f')+a.map((v,i)=>'<circle cx="'+(50+510*i/(a.length-1))+'" cy="'+y(v)+'" r="4" fill="#00836f"><title>Day '+(i+1)+' · '+fmt(v)+'</title></circle>'+(!(i%7)?'<text x="'+(45+510*i/(a.length-1))+'" y="220">'+(i+1)+'</text>':'')).join('')+'</svg>'
 }
+function updateDateButtons(){const [year,month]=$('month').value.split('-');document.querySelectorAll('#year-buttons button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.year===year)));document.querySelectorAll('#month-buttons button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.month===month)))}
 function draw(){
+ updateDateButtons()
  const key=$('month').value,d=data[key],prior=data[(key.startsWith('2024')?'2023':'2024')+key.slice(4)],days=Object.values(d.days),sorted=d.stations.slice().sort((a,b)=>a[0].localeCompare(b[0])),net=v=>v[period+1]-v[period],flow=sorted.slice().sort((a,b)=>net(a)-net(b)),station=sorted.find(v=>v[0]===chosen)||flow[0],sum=a=>a.reduce((x,y)=>x+y,0)
  const toggle='<div class="row"><label>Weekday window</label><select aria-label="Weekday window" id="period"><option value="5">07–10 · Morning</option><option value="7" '+(period===7?'selected':'')+'>16–19 · Evening</option></select></div>'
  const map='<div class="box night"><h3>Station balance · Helsinki & Espoo</h3><p class="hint">+ Mint gains bikes &nbsp; − Coral loses bikes</p><svg viewBox="0 0 570 355" role="img" aria-label="Station locations, sized by absolute net flow">'+Array.from({length:10},(_,i)=>'<path d="M0 '+i*38+'h570M'+i*60+' 0v355" stroke="#234054"/>').join('')+sorted.filter(v=>v[1]).sort((a,b)=>Math.abs(net(a))-Math.abs(net(b))).map(v=>'<circle data-point="'+sorted.indexOf(v)+'" style="cursor:pointer" cx="'+(22+(v[1]-24.72)*1190)+'" cy="'+(335-(v[2]-60.145)*2320)+'" r="'+(2+Math.sqrt(Math.abs(net(v)))*.41)+'" fill="'+(net(v)>0?'#86f3bc':net(v)<0?'#ff8b67':'#ddd')+'" opacity=".86" stroke="#102b40"><title>'+esc(v[0])+' · '+net(v)+'</title></circle>').join('')+'<g fill="white" font-size="13"><text x="25" y="185">ESPOO</text><text x="354" y="314">HELSINKI</text></g></svg><p class="hint">Select a point for station details. '+sorted.filter(v=>!v[1]).length+' stations without coordinates omitted here.</p></div>'
@@ -42,6 +44,12 @@ function draw(){
 function go(n){page=n;document.querySelectorAll('nav button').forEach((el,i)=>el.setAttribute('aria-pressed',i===page));draw()}
 fetch('mobility.json').then(r=>r.json()).then(j=>{
  data=j;$('month').innerHTML=Object.keys(j).map(k=>'<option>'+k+'</option>').join('');$('month').value='2024-06';$('month').onchange=draw
+ const keys=Object.keys(j),years=[...new Set(keys.map(k=>k.slice(0,4)))],months=[...new Set(keys.map(k=>k.slice(5)))].sort(),monthNames={'05':'May','06':'June','07':'July'};
+ $('year-buttons').innerHTML=years.map(v=>'<button type="button" data-year="'+v+'">'+v+'</button>').join('');
+ $('month-buttons').innerHTML=months.map(v=>'<button type="button" data-month="'+v+'">'+(monthNames[v]||v)+'</button>').join('');
+ $('year-buttons').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('month').value=b.dataset.year+'-'+$('month').value.slice(5);draw()});
+ $('month-buttons').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('month').value=$('month').value.slice(0,4)+'-'+b.dataset.month;draw()})
+
  $('tabs').innerHTML=pages.map((s,i)=>([0,3,5].includes(i)?'<b>'+groups[[0,3,5].indexOf(i)]+'</b>':'')+'<button>0'+(i+1)+' &nbsp; '+s+'</button>').join('')
  document.querySelectorAll('nav button').forEach((el,i)=>el.onclick=()=>go(i));go(0)
 }).catch(e=>{$('view').textContent='Could not load journey data. Please reload.';console.error(e)})
