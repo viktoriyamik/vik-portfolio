@@ -84,6 +84,22 @@ dock=make_table('Dock',dockcols,stations,sm)
 growth=make_table('Assumption',{'Demand':S,'Rate':I},[[f'{i:+d}%',i] for i in [-20,-10,0,10,20,30,40]],{})
 cost=make_table('Budget',{'Unit cost':S,'Euros':I},[['€'+str(i),i] for i in range(1,10)],{})
 scenario=make_table('Dock',dockcols,stations,{**sm,'Growth':("DIVIDE(SELECTEDVALUE('Assumption'[Rate],10),100)",'+0%;-0%;0%'),'Cost per move':("SELECTEDVALUE('Budget'[Euros],3)",'€0'),'Moves':('ROUND([Deficit]*(1+[Growth]),0)',num),'Spend':('[Moves]*[Cost per move]','€#,0'),'Demand estimate':('ROUND([Departures]*(1+[Growth]),0)',num)})
+# Independent forecast tables, not linked to the original 2023–2024 Season.
+ml_enabled='--ml' in sys.argv
+if ml_enabled:
+    import calendar
+    mlrows=[]
+    for r in csv.DictReader((root/'forecast-2025.csv').open()):
+        mlrows.append([r['date'],r['date'],r['month'].zfill(2)+' '+calendar.month_abbr[int(r['month'])],calendar.day_abbr[int(r['weekday'])],float(r['temperature']),float(r['rain']),int(r['departures']),int(r['predicted']),int(r['baseline']),int(r['lower']),int(r['upper']),int(r['error']),int(r['baseline_error'])])
+    mlmetrics={'Actual trips':("SUM('MLForecast'[Actual])",num),'Model trips':("SUM('MLForecast'[Prediction])",num),'Baseline trips':("SUM('MLForecast'[Baseline])",num),'Lower bound':("SUM('MLForecast'[Lower])",num),'Upper bound':("SUM('MLForecast'[Upper])",num),'Test days':("COUNTROWS('MLForecast')",num),'Model MAE':("AVERAGE('MLForecast'[Abs error])",num),'Model WAPE':("DIVIDE(SUM('MLForecast'[Abs error]),[Actual trips])",pct),'Baseline WAPE':("DIVIDE(SUM('MLForecast'[Baseline error]),[Actual trips])",pct),'Model bias':("AVERAGEX('MLForecast','MLForecast'[Prediction]-'MLForecast'[Actual])",signed),'Coverage':("DIVIDE(COUNTROWS(FILTER('MLForecast','MLForecast'[Actual]>='MLForecast'[Lower] && 'MLForecast'[Actual]<='MLForecast'[Upper])),[Test days])",pct),'Error':("SUM('MLForecast'[Abs error])",num)}
+    mlf=make_table('MLForecast',dict(zip(['Period key','Date','Month','Weekday','Temperature','Rain','Actual','Prediction','Baseline','Lower','Upper','Abs error','Baseline error'],[S,S,S,S,F,F,I,I,I,I,I,I,I])),mlrows,{})
+    mlf['measures']=[dict(name=k,expression=v[0],formatString=v[1]) for k,v in mlmetrics.items()]
+    mlst=[]
+    for r in csv.DictReader((root/'station-forecast-2025.csv').open()):
+        mlst.append([r['month'].zfill(2)+' '+calendar.month_abbr[int(r['month'])],r['station']+' ('+r['station_id']+')',float(r['actual']),float(r['predicted']),float(r['absolute_error'])])
+    mls=make_table('MLStation',{'Period key':S,'Station':S,'Actual':F,'Prediction':F,'Abs error':F},mlst,{})
+    stmetrics={'Station actual':"SUM('MLStation'[Actual])",'Station predicted':"SUM('MLStation'[Prediction])",'Station error':"SUM('MLStation'[Abs error])"}
+    mls['measures']=[dict(name=k,expression="CALCULATE("+v+",TREATAS(VALUES('MLForecast'[Month]),'MLStation'[Period key]))",formatString=num) for k,v in stmetrics.items()]
 navy='#102938';blue='#285EA6';teal='#007367';coral='#BD4A34';purple='#314C65';white='#FFFFFF';muted='#40596A';paper='#EAF0F2'
 palette=[teal,blue,'#EA8463','#9172CD','#E8B246','#60B6D7','#526375']
 def lit(v):
@@ -117,7 +133,7 @@ def viz(typ,x,y,w,h,roles,objects=None,sort=None,bg=white,alt=''):
     add(x,y,w,h,dict(visualType=typ,query=q,objects=objects or {},visualContainerObjects=vc))
 def slicer(x,y,w,s,caption):
     text(x,y,w,30,'  '+caption,10,navy,'#B2ECDC')
-    viz('slicer',x,y+30,w,53,{'Values':[s]},dict(data=prop(mode=lit('Tile' if s in ('Season.Year','Season.Month') else 'Dropdown')),header=prop(show=lit(False)),items=prop(fontColor=color(navy),textSize=lit(10 if s in ('Season.Year','Season.Month') else 12))),alt=caption)
+    viz('slicer',x,y+30,w,53,{'Values':[s]},dict(data=prop(mode=lit('Tile' if s in ('Season.Year','Season.Month','MLForecast.Month') else 'Dropdown')),header=prop(show=lit(False)),items=prop(fontColor=color(navy),textSize=lit(10 if s in ('Season.Year','Season.Month','MLForecast.Month') else 12))),alt=caption)
 def metric(i,label,s):
     x=20+i*393
     dark=[navy,teal,blue,navy][i]
@@ -166,7 +182,12 @@ def generate(name,tables,layouts):
     text(20,8,90,83,'0'+str(ix+1),32,'#A7EDCB',navy,True,'center')
     text(110,8,948,52,'  '+headline,22)
     text(110,60,948,31,'    HELSINKI IN MOTION     /     '+name.upper()+'     /     HELSINKI + ESPOO     /     MAY – JULY   2023 & 2024',10,navy,'#99E8D6')
-    slicer(1070,8,246,'Season.Year','YEAR');slicer(1328,8,252,'Season.Month','MONTH')
+    if ml_enabled and title=='Forecast':
+        text(110,60,948,31,'    HELSINKI IN MOTION / PYTHON ML / HELSINKI + ESPOO / APR–OCT 2025 HELD-OUT TEST',10,navy,'#99E8D6')
+        text(1070,8,246,83,'  TEST YEAR 2025',14,white,navy)
+        slicer(1328,8,252,'MLForecast.Month','TEST MONTH')
+    else:
+        slicer(1070,8,246,'Season.Year','YEAR');slicer(1328,8,252,'Season.Month','MONTH')
     for i,(l,m) in enumerate(kpis):metric(i,l,m)
     layout()
     if title=='Overview':
@@ -204,6 +225,13 @@ def rebalance():
  ring(D,'PM rides by balance','Dock.Evening','Dock.PM out')
  table('Check first   /   weekday net flows',['Dock.Station','Dock.AM net','Dock.PM net','Dock.Deficit','Dock.Swing'],'Dock.Deficit')
 def forecast():
+ if ml_enabled:
+    plot(A,'Daily departures / actual vs ML prediction and historical baseline','lineChart','MLForecast.Date',['MLForecast.Actual trips','MLForecast.Model trips','MLForecast.Baseline trips'])
+    plot(B,'Model vs historical baseline / weighted absolute error','clusteredColumnChart','MLForecast.Month',['MLForecast.Model WAPE','MLForecast.Baseline WAPE'])
+    plot(C,'Mean daily error by weekday','clusteredColumnChart','MLForecast.Weekday',['MLForecast.Model MAE'],c=purple)
+    plot(D,'Empirical interval coverage','clusteredColumnChart','MLForecast.Month',['MLForecast.Coverage'])
+    table('Station allocation / largest total absolute daily errors',['MLStation.Station','MLStation.Station actual','MLStation.Station predicted','MLStation.Station error'],'MLStation.Station error')
+    return
  plot(A,'Daily totals   /   actual vs seven-day baseline','lineChart','Daily.Day',['Daily.Test actual','Daily.Prior week'])
  plot(B,'Mean absolute error   /   by weekday','clusteredColumnChart','Daily.Weekday',['Daily.MAE'],c=purple)
  ring(C,'Error by month','Season.Month','Daily.Absolute error')
@@ -228,10 +256,12 @@ operations_pages=[
 strategy_pages=[
 ('Forecast','How well does last week predict today?',[('TEST DAYS','Daily.Test days'),('MEAN ABSOLUTE ERROR','Daily.MAE'),('WEIGHTED ABSOLUTE ERROR','Daily.WAPE'),('BIAS  /  prediction − actual','Daily.Bias')],'Backtest after day 7 of each month. Day numbers combine selected months. Weighted error = total absolute error / actual trips.',forecast),
 ('Scenario','Redistribution budget simulator',[('DEMAND CHANGE','Dock.Growth'),('COST PER MOVE','Dock.Cost per move'),('ESTIMATED MOVES','Dock.Moves'),('BUDGET PROXY','Dock.Spend')],'Illustrative only. One move per unit of AM net deficit, scaled by assumed demand. Excludes dock limits, capacity and travel costs.',plan)]
+if ml_enabled:
+ strategy_pages[0]=('Forecast','Python ML / independent 2025 test',[('TEST DAYS','MLForecast.Test days'),('MODEL MAE / TRIPS','MLForecast.Model MAE'),('MODEL WAPE','MLForecast.Model WAPE'),('BASELINE WAPE','MLForecast.Baseline WAPE')],'Observed 2025 weather, frozen model. Station allocation uses historical station shares; not real-time dock inventory.',forecast)
 generate('Mobility',[period,dailyT,pulseT,routeT,dock],mobility_pages)
 generate('Operations',[period,dock],operations_pages)
-generate('Strategy',[period,dailyT,scenario,growth,cost],strategy_pages)
-generate('Helsinki',[period,dailyT,pulseT,routeT,scenario,growth,cost],mobility_pages+operations_pages+strategy_pages)
+generate('Strategy',[period,dailyT,scenario,growth,cost]+([mlf,mls] if ml_enabled else []),strategy_pages)
+generate('Helsinki',[period,dailyT,pulseT,routeT,scenario,growth,cost]+([mlf,mls] if ml_enabled else []),mobility_pages+operations_pages+strategy_pages)
 archive=root/'Helsinki-in-Motion.zip'
 with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:
  for p,v in allfiles.items():z.writestr('HIM05/'+p,v)

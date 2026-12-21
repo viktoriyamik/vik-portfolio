@@ -1,0 +1,19 @@
+[Unit]
+Description=Helsinki Mobility Prediction Lab
+After=network.target
+[Service]
+Type=simple
+User=lihvool
+Group=lihvool
+WorkingDirectory=/home/lihvool/viki
+Environment=MOBILITY_MODEL=/home/lihvool/mobility-ml-data/results/model.joblib
+Environment=OPENBLAS_NUM_THREADS=2
+Environment=OMP_NUM_THREADS=2
+ExecStart=/home/lihvool/mobility-ml-data/.venv/bin/uvicorn api:app --app-dir /home/lihvool/viki/analytics/mobility/ml --host 127.0.0.1 --port 3022 --limit-concurrency 8
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+[Install]
+WantedBy=multi-user.target
