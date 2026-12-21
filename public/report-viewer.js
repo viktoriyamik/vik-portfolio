@@ -22,7 +22,7 @@
     const frame = mount.querySelector('iframe');if(frame)frame.src=url.href
     open.href=url.href
     pageNav?.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)))
-    if(pageCaption)pageCaption.textContent='Opened from portfolio: '+nativePages[index][0]+' · '+(index+1)+' of 7. The Power BI footer shows the current report page; selecting a portfolio tab reloads the report and resets filters.'
+    if(pageCaption)pageCaption.textContent='Selected report page: '+nativePages[index][0]+' · '+(index+1)+' of 7. The Power BI footer shows the current report page; selecting a portfolio tab reloads the report and resets filters.'
   }
   function select(native) {
     live = native
@@ -32,7 +32,7 @@
     status.textContent = native ? (pbi ? 'Helsinki in Motion · LIVE POWER BI' : name + ' · Interactive report') : (pbi ? 'Helsinki in Motion · WEB EDITION' : 'Interactive web edition')
     if(pageNav)pageNav.hidden=!native
     if(pageCaption)pageCaption.hidden=!native
-    toggle.textContent = native ? 'Switch to responsive web edition' : 'Switch to live ' + name
+    toggle.textContent = native ? 'View mobile-friendly web report' : 'View live ' + name + ' report'
     toggle.setAttribute('aria-pressed',String(!native))
     if (native && !mount.firstChild) {
       const frame = document.createElement('iframe')
@@ -75,7 +75,7 @@
     }
     src = url.href
     open.href = raw
-    open.textContent = 'Open on ' + name + ' ↗'
+    open.textContent = 'Open live report on ' + name + ' ↗'
     open.hidden = toggle.hidden = false
     toggle.onclick = () => select(!live)
     if(pbi && pageNav){nativePages.forEach(([label],i)=>{const b=document.createElement('button');b.type='button';b.textContent=(i+1)+' · '+label;b.setAttribute('aria-pressed',String(i===0));b.onclick=()=>navigatePage(i);pageNav.append(b)})}
