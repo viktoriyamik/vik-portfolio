@@ -115,7 +115,7 @@ function LaureaCase({back}:{back:()=>void}){
 
 function App(){
  const [active,setActive]=useState<ID|null>(null),[menu,setMenu]=useState(false)
- useEffect(()=>{const read=()=>{const id=location.hash.slice(6) as ID;if(cases.some(c=>c.id===id)){location.replace(caseUrl(id));return}setActive(null);if(location.hash==='#game-design')requestAnimationFrame(()=>document.getElementById('game-design')?.scrollIntoView())};read();addEventListener('hashchange',read);return()=>removeEventListener('hashchange',read)},[])
+ useEffect(()=>{const read=()=>{const id=location.hash.slice(6) as ID;if(cases.some(c=>c.id===id)){location.replace(caseUrl(id));return}setActive(null);if(['#top','#work','#data-design','#game-design','#whoami','#contact'].includes(location.hash)){const anchor=location.hash;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(location.hash===anchor)document.getElementById(anchor.slice(1))?.scrollIntoView({behavior:'instant',block:'start'})}))}};read();addEventListener('hashchange',read);return()=>removeEventListener('hashchange',read)},[])
  useEffect(()=>{if(active)scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})},[active])
  useEffect(()=>{
   // Progressive enhancement: content stays visible if JS or IntersectionObserver is unavailable.
