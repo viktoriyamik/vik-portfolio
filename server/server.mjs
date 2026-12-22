@@ -99,7 +99,7 @@ app.get("/api/health", (_req, res) => {
 app.post("/api/mobility-agent", requestGuard, async (req, res) => {
   const question=req.body?.question;
   if(typeof question!=="string"||!question.trim()||question.length>500)return res.status(400).json({error:"Enter a question of 500 characters or fewer."});
-  try { res.json(await answerQuestion(question.trim(),openai)); }
+  try { res.json(await answerQuestion(question.trim(),openai,req.body?.history)); }
   catch { res.status(503).json({error:"The analyst is temporarily unavailable."}); }
 });
 
