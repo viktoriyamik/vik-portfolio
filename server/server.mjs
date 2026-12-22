@@ -1,4 +1,5 @@
 import express from "express";
+import { answerQuestion } from "./mobility-agent.mjs";
 import dotenv from "dotenv";
 import OpenAI from "openai";
 import fs from "fs";
@@ -93,6 +94,13 @@ function cosineSimilarity(a, b) {
 
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok", service: "portfolio-ai", featuredCases: 7, earlierPDFSelection: ARCHIVED_PROJECTS.length });
+});
+
+app.post("/api/mobility-agent", requestGuard, async (req, res) => {
+  const question=req.body?.question;
+  if(typeof question!=="string"||!question.trim()||question.length>500)return res.status(400).json({error:"Enter a question of 500 characters or fewer."});
+  try { res.json(await answerQuestion(question.trim(),openai)); }
+  catch { res.status(503).json({error:"The analyst is temporarily unavailable."}); }
 });
 
 app.post("/api/ask", requestGuard, async (req, res) => {

@@ -1,0 +1,7 @@
+# Mobility AI Analyst
+
+A read-only natural-language analytics interface for the Helsinki in Motion portfolio. The existing GPT-4.1-mini integration selects a single strict JSON tool plan. No model-generated SQL, remote URLs, shell commands or numerical claims are executed. The server validates plan scope, aggregates the 56 historical months (23,079,509 valid journeys), or calls the local Python predictor. Results, chart values, calculation notes and review status are displayed deterministically. Existing request quotas apply; if the API is unavailable, six exact guided examples work with an explicitly labelled fallback. No inventory or redistribution action is implied by net flows.
+
+Data snapshot: compact monthly total and station departures/arrivals extracted from the validated publication aggregate (HSL / City Bike Finland, CC BY 4.0). Model evidence is bundled with the existing Prediction Lab. Run `node --test server/mobility-agent.test.mjs` to validate totals, comparison, rankings, named stations, metric precision, fallback and predictor tool calls. The forecast test uses a mock predictor; live integration should additionally be checked.
+
+The review button is local UI state, not an actual operational approval or workflow system. This prototype does not support city-filtered, hourly, daily historical, live inventory or arbitrary SQL questions. It is an interactive portfolio case, not a production dispatch system.
