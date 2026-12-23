@@ -16,9 +16,9 @@ import sys
 BASE = "https://vik.ooo"
 SLUGS = [
     "leaveready", "haesiivooja", "aura", "cleanpeer",
-    "accessbloom", "laurea", "sakustars-2022",
+    "accessbloom", "laurea", "sakustars-2022", "helsinki-in-motion", "pitchmorph", "santas-giftflight",
 ]
-URLS = [BASE + "/"] + [f"{BASE}/case-studies/{slug}/" for slug in SLUGS]
+URLS = [BASE + "/"] + [f"{BASE}/case-studies/{slug}/" for slug in SLUGS] + [BASE + "/" + p + "/" for p in ["power-bi", "prediction-lab", "mobility-agent", "global-energy", "games/pitchmorph", "games/santas-giftflight"]]
 
 
 class HeadParser(HTMLParser):
@@ -71,7 +71,7 @@ def main():
         root = ET.fromstring(body)
         locs = {item.text for item in root.iter() if item.tag.endswith("}loc") or item.tag == "loc"}
         valid = code == 200 and set(URLS) == locs
-        failures += not report("sitemap.xml includes homepage + 7 cases", valid, f"{len(locs)} URL(s)")
+        failures += not report("sitemap.xml includes all canonical project pages", valid, f"{len(locs)} URL(s)")
     except (HTTPError, URLError, TimeoutError, ET.ParseError) as e:
         failures += not report("sitemap.xml", False, str(e))
 
@@ -82,8 +82,8 @@ def main():
         valid = (code == 200
                  and not markdown.lstrip().lower().startswith("<!doctype")
                  and markdown.lstrip().startswith("# ")
-                 and markdown.count("](https://vik.ooo/case-studies/") == 7)
-        failures += not report("llms.txt is genuine Markdown with 7 case links", valid, headers.get("Content-Type", ""))
+                 and markdown.count("](https://vik.ooo/case-studies/") == len(SLUGS))
+        failures += not report("llms.txt is genuine Markdown with all case links", valid, headers.get("Content-Type", ""))
     except (HTTPError, URLError, TimeoutError) as e:
         failures += not report("llms.txt", False, str(e))
 
