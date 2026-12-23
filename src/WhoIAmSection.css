@@ -134,3 +134,17 @@
 .vm-about-toolkit-list p { font-size: 14px; }
 @media (max-width: 850px) { .vm-about-toolkit { grid-template-columns: 1fr; gap: 20px; } }
 @media (max-width: 620px) { .vm-about-toolkit { padding: 43px 0 46px; } }
+
+/* Professional focus and expanded capabilities */
+.vm-focus{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:center;gap:clamp(24px,5vw,70px);padding:32px clamp(18px,4vw,48px);margin:0 0 42px;border:1px solid #d0dcd1;border-radius:20px;background:linear-gradient(135deg,#edf2ea,#fafbf7)}
+.vm-focus h3{font-size:clamp(30px,3.8vw,52px);line-height:1.13;letter-spacing:-.05em;margin:12px 0 18px}
+.vm-focus p{font-size:16px;line-height:1.75;color:#435e50;max-width:420px}
+.vm-focus svg{display:block;width:100%;max-width:520px;margin:auto;font-family:inherit}
+.vm-about-capabilities{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.vm-about-capabilities article{border-radius:14px;padding:24px;transition:transform .2s ease,box-shadow .2s ease}
+.vm-about-capabilities h4{margin-top:30px}
+.vm-about-toolkit-list{gap:10px}
+.vm-about-toolkit-list>div,.vm-about-toolkit-list>div:last-child{padding:18px 20px;border:1px solid #d6e0d6;border-radius:10px;background:#f0f4ed}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.vm-about-capabilities article:hover{transform:translateY(-3px);box-shadow:0 8px 20px #17392d12}}
+@media(max-width:980px){.vm-about-capabilities{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.vm-focus{grid-template-columns:1fr;padding:22px 12px;gap:12px}.vm-focus>div{padding:0 8px}.vm-about-capabilities{grid-template-columns:1fr}.vm-about-capabilities h4{margin-top:22px}}
