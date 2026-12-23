@@ -1,0 +1,4 @@
+/* Shared author identity; individual case palettes and layouts remain intact. */
+header a.logo,header a.brand,header a.mark,header a.portfolio-mark{font-family:Manrope,Arial,sans-serif;font-weight:800;font-size:24px;letter-spacing:-.07em;line-height:1.2;text-decoration:none;white-space:nowrap;display:inline-flex;align-items:baseline;flex-shrink:0}
+header a.logo span,header a.brand span,header a.mark span,header a.portfolio-mark span{color:#73976a}
+header a.logo:focus-visible,header a.brand:focus-visible,header a.mark:focus-visible,header a.portfolio-mark:focus-visible{outline:2px solid currentColor;outline-offset:4px}
